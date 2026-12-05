@@ -5,6 +5,8 @@ from §12's deferred "profile specifications themselves", after `lighting`.
 Registry entry: draft §10, *"rich procedural sky, successor of 3.0's
 lite-procedural-sky"*.
 
+**Applies to:** flat and VR. Not AR, where the real sky is the sky (draft §10).
+
 Unlike `lighting`, this profile **adds vocabulary**. That is the difference
 worth stating up front: lights already had a format — glTF
 `KHR_lights_punctual` — so the lighting profile declined to re-mint one

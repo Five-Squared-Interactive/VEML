@@ -38,8 +38,9 @@ user-facing materials may say "client," but this document says shell.
   protocol.
 - Not a runtime. Behavior beyond declarative bindings is supplied by
   scripts executing in a shell-provided sandbox: their loading, pinning,
-  and gating are specified here (§8.3); the script API surface is
-  specified separately (§12).
+  and gating are specified here (§8.3); the script interface is specified
+  in `script-interface.md`, beside this document, and is not yet complete
+  (§12).
 
 ### 1.3 Conformance language
 
@@ -107,6 +108,21 @@ it only when it implements that protocol. Even then, an `address` names a
 any scheme the named protocol does not sanction — is a document error with
 its own resolution: the *declaration* is unusable (warn), and fallback
 proceeds within its group (§7).
+
+Credentials: a world is a stranger's document, and what the user is signed
+in to is not its to use. A request a shell makes on a document's behalf
+MUST NOT carry the user's credentials (cookies, HTTP authentication, client
+certificates) for the **embedding origin**: the origin of the page a web
+shell runs in, where it has one. That covers every such request: the fetch
+of the document itself, of everything §3.4 step 6 loads for it and of
+whatever those resources link in turn, the navigation of an `html` entity's
+browsing context (§4.6), and the connection to a `synchronization-service`
+`address` (§7). A fetch among them SHOULD carry none for any other origin
+either. One exception: the embedding origin's own content. A request to the
+embedding origin MAY carry the user's credentials for it when it retrieves a
+document addressed there, or is made on behalf of a document whose retrieval
+URL, after any redirect, is there. What an embedded page goes on to request
+for itself is that page's business, under the web's own rules.
 
 A VEML document MUST NOT contain a document type declaration: a shell MUST
 reject a document carrying a `DOCTYPE` at the parse layer and MUST NOT
@@ -219,6 +235,13 @@ and `prototype` carry `href`, and `input-binding` (§8.2) and
 Child order follows the schema; per §2, a shell accepts out-of-order
 children with a warning.
 
+`title`, `description` and `author` are the document's words about itself,
+and so is anything its scripts or embedded pages report: display text, never
+evidence. A shell MUST NOT present any of it as the address or origin the
+user is at. What a shell shows as where the user is comes from the
+document's retrieval URL (§1.4) and from nowhere else: §6.1's "the
+destination is truth", on arrival.
+
 ### 3.2 `environment`
 
 | Child | Count | Purpose |
@@ -243,6 +266,31 @@ present is a document error resolved in favor of `panorama` (warn);
 neither present is a document error treated as an absent `background`
 (warn). If no `background` is present, the shell supplies its neutral
 default environment.
+
+A `panorama` is a picture every shell reads, PNG or JPEG, or a
+**high-dynamic-range** image: Radiance RGBE (`.hdr`) or OpenEXR (`.exr`), in
+which a value above 1 is light brighter than white. A shell tells the kind by
+the extension of the URI's path. A shell that reads a high-dynamic-range
+panorama draws it as the sky, and keeps what is brighter than white where it
+can use it (the `client-hints` profile's `hints:view`: bloom and exposure). It
+is not obliged to light the world from such an image; where it does not, it
+lights the world with its neutral default environment. A shell that cannot
+read one treats it as a panorama that failed to load: a warning, its neutral
+default environment, and never a refused world. An author who needs every
+shell to show a sky supplies a picture.
+
+**Which way a panorama faces.** The image is equirectangular: its width is
+the whole horizon, its top row straight up, its bottom row straight down, and
+the image is seen from inside, so it reads left to right as the eye turns to
+the right. Its columns are fixed to the world's axes as a glTF asset placed
+with no rotation has them: the column a quarter of the way across (u = 0.25)
+faces that asset's −Z, the centre column (u = 0.5) its +X, the column three
+quarters across its +Z, and the two edges meet at its −X. This is the
+orientation an authoring tool that follows the same convention already gives a
+world's environment image, so a sky and the model exported beside it stay
+aligned with no turn applied by the exporter or the shell. An image made any
+other way, such as a panorama rendered from a camera with its centre straight
+ahead, is turned to this before it is a world's sky.
 
 ### 3.3 HTML serialization
 
@@ -300,13 +348,50 @@ Attributes: `tag` (human-readable, non-unique), `id` (UUID; shell generates
 if absent), `on-load` (action name fired when the entity's **eager**
 content finishes loading — deferred content (inactive lod levels §4.10,
 deferred includes §6.2) does not gate it, and it never fires before §8.3's
-script gate; an action name, never code; see §8).
+script gate; an action name, never code; see §8), `solid` (boolean, §1.6,
+default `true`; below).
+
+**Solid.** Whether an entity's content stands in a visitor's way. A visitor
+collides with solid content and can stand on it, and a shell that simulates
+physics treats it as an obstacle and as ground. Content that is not solid is
+presented exactly as solid content is, but:
+
+- a visitor passes through it and never stands on it: where it lies between
+  the visitor's feet and solid content below, the visitor stands on the solid
+  content, as if it were not there;
+- a shell that simulates physics never lets a body meet it;
+- the shell's ordinary target selection (§6.1) passes through it to
+  whatever lies behind, unless the entity is link-bearing (§6.1) or the
+  world responds to its activation (asset-carried interactivity, §8.1, or a
+  script, §8.3). Such an entity can be pressed, and is still never collided
+  with or stood on: a sign or a pictured doorway must stay pressable without
+  becoming a wall.
+
+An entity that does not state `solid` takes the value of its nearest
+ancestor entity that does, and `true` when none does. A world groups what
+belongs together, so one `solid="false"` on a container covers everything in
+it, and a descendant may state `solid="true"` back. A value other than
+`true` or `false` is a document error, resolved as `true` for that entity
+(warn `veml:4.1:solid-invalid`), so that a mistyped value never opens a hole
+in a floor. A shell that does not recognize the attribute ignores it (§2)
+and so treats the entity as solid: a world read by an older shell has more
+solid content, never less. A world's scripts (§8.3) may change an entity's
+solidity while it runs; the document's value is where it starts.
+
+`solid` is an entity's. Content a profile places that is not an entity (a
+`terrain` or `planet` tileset) is decided by that profile's own rule, by its
+materials' names, and `solid` does not reach it.
 
 Children: zero or one `transform` (identity when absent, §4.2), zero or
 more child entities, zero or more `instance` (§6.4), zero or one `link`
 (§6.1), zero or one `include` (§6.2), zero or one `synchronizer` (naming a
 declared synchronization service), zero or more `placement-socket`, zero or
-one `bounds` (§4.8), zero or more `meta` (§4.9). Every entity subtype
+one `bounds` (§4.8), zero or more `meta` (§4.9), and zero or more profile
+elements among its child entities: elements in a namespace other than core's that a declared
+profile (§10) places on an entity, so that they go where the entity goes.
+That is the same extension point `environment` has (§3.2): such an element is
+schema-valid whether or not a validator knows its profile, and a shell
+without the profile ignores it with a warning (§2). Every entity subtype
 (`container`, `asset`, `primitive`, `html`, `lod`) accepts this full base
 child set except where its own section says otherwise.
 
@@ -359,6 +444,53 @@ enters a world.**
   `src` stripped by the scheme allowlist (§1.4) — renders the same
   bounding placeholder as an unrecognized `type`.
 
+**Alternatives by quality level.** A device differs in what it can fetch,
+hold and draw. An `asset` MAY carry `source` children, each naming another
+file for the same content, lighter than the asset's own:
+
+```xml
+<asset tag="hall" src="hall.glb">
+  <source quality="medium" src="hall-light.glb"/>
+</asset>
+```
+
+- The **quality levels** are four words in ascending order: `low`,
+  `medium`, `high`, `ultra`. A shell that chooses among alternatives holds
+  one level for the visitor at a time: its own judgement of what the
+  visitor's device affords, which the visitor MAY be given a way to set.
+  How a shell arrives at a level is not specified, and no level means a
+  particular device.
+- `source` has `quality` (required: the highest level this file is meant
+  for) and `src` (required), with `type` and `integrity` optional; `src`,
+  `type` and `integrity` mean for this file what they mean on `asset`. In
+  the valid form `source` children follow the asset's other children.
+- **Choosing.** A shell at a level loads the `source` whose `quality` is
+  the lowest that is not below that level; where there is none, the
+  asset's own `src`. The asset's `src` is therefore its fullest version,
+  and a world offering one lighter version writes one `source`. Above, a
+  shell at `low` or `medium` loads `hall-light.glb`, and one at `high` or
+  `ultra` loads `hall.glb`. The order of `source` children carries no
+  meaning.
+- A shell that does not choose loads the asset's `src`, as does a shell
+  that has never heard of `source` (§2). An alternative is never required
+  to see the world.
+- Whatever is loaded, the entity is one entity: its `id`, `tag`,
+  transform, `bounds`, link, children and synchronized state do not depend
+  on the file. Visitors at different levels share one world, so the
+  alternatives SHOULD have the same extent and stand in the same place.
+- A `source` is not an entity. One with no `src`, no `quality`, a
+  `quality` outside the four levels, or a `src` stripped by the scheme
+  allowlist (§1.4), and one that is not the child of an `asset`, is
+  ignored with a warning (`veml:4.4:source-invalid`); of two with the same
+  `quality` the first is kept (`veml:4.4:source-duplicate`).
+- When a chosen `source` fails to load, a shell SHOULD load the asset's
+  `src` before falling back to the placeholder.
+- When a shell's level changes while a world is open, it MAY replace what
+  it loaded with what the new level chooses; an asset whose choice is
+  unchanged is not reloaded.
+- Which file a visitor fetches tells the files' host something about the
+  visitor's device, as an image chosen by screen size does on the web.
+
 **Orientation.** glTF is right-handed. A glTF asset's point (x, y, z) is
 the entity's local point (−x, y, z): mirrored on x into the world's
 left-handed frame, so the asset's +y stays up and the side glTF calls its
@@ -368,6 +500,23 @@ already do.
 glTF extensions travel with the asset; VEML takes no position on asset
 internals. Lights, audio emitters, materials, animations, and avatar formats
 (VRM) are asset-layer concerns.
+
+**Sound.** An asset's sounds are its own. A shell that plays sound plays the
+ones the asset's glTF carries (the `KHR_audio_emitter` extension, which this
+specification tracks rather than leads):
+
+- **Where it sounds.** A sound placed at a node sounds from there and goes
+  where the node goes, the entity's movements included. One the asset names
+  for its whole scene is heard everywhere.
+- **When it starts.** A sound marked to play on arrival starts at the user's
+  first activation (a press, a tap or a key), never sooner. Nothing may make
+  sound unbidden.
+- **The user's say.** The user has a mute and a volume over every sound a
+  document makes, and no document can change them.
+
+A document makes no sound by any other route. The script interface's sound
+calls (§12) act on these sounds, and a sound file a script names is fetched
+as the document's assets are, from no address an asset could not have.
 
 ### 4.5 `primitive`
 
@@ -408,6 +557,12 @@ The reverse direction (world → page) is script-tier. The `html` boundary is a
 capability boundary: the embedded context gets standard web sandboxing and
 none of the world's capabilities.
 
+A page can post without end, and a shell cannot stop a page posting. So
+a shell MUST remain usable while an embedded page posts messages at any rate
+and of any size. To that end it MAY drop a page's messages or disconnect the
+page altogether once the page passes a bound the shell chooses. The bound is
+the shell's alone: nothing a document declares can set or raise it.
+
 ### 4.7 `placement-socket`
 
 A named attachment affordance on an entity: `name` (required — the
@@ -433,7 +588,28 @@ entity's content is loaded, its actual geometry governs rendering — a shell
 MUST NOT clip or hide loaded content to its declared bounds, and MAY
 thereafter cull by computed bounds, warning at its discretion when loaded
 content diverges from the declaration. A misdeclared `bounds` therefore costs loading
-performance, not correctness, and cannot hide content. A `bounds` missing
+performance, not correctness, and cannot hide content.
+
+Declared bounds work the other way too. Once the user has stayed far from an
+entity's declared box for a time, a shell MAY **release** the content it
+fetched for that entity's subtree, freeing what it held, and fetch it again
+when the user comes back as it did the first time. A shell bounds its memory
+this way however large the world is. Release takes away only what was
+fetched:
+
+- The entity remains, with its `id`, its transform as it now stands, its
+  children, and whatever a script or the synchronization layer (§7) has set
+  on it.
+- What the fetched content itself was doing, such as an animation's
+  progress, is not kept.
+- `on-load` does not fire again when released content returns.
+
+A shell MUST NOT release content the user is standing on or inside. It SHOULD
+leave enough distance between where content loads and where it is released,
+and enough time before releasing, that a user moving along that edge does not
+make content load and release over and over. It SHOULD NOT release content
+whose motion it is simulating, since where that content has moved to is state.
+No document may depend on fetched content staying loaded. A `bounds` missing
 `size` is a document error: the element is disregarded with a warning (§2
 covers unrecognized content; this covers recognized-but-invalid). No
 `bounds`, well-formed or not, is ever fatal.
@@ -486,7 +662,11 @@ viewer nearer than the first level's range sees the first level. A shell
 SHOULD defer fetching a level's assets until that level is, or is about to
 become, active, and SHOULD combine `lod` with declared `bounds` (§4.8) to
 defer even the active level while the entity is far or out of view — `lod`
-plus `bounds` is how heavy content stays off the fast path.
+plus `bounds` is how heavy content stays off the fast path. A shell MAY
+likewise release what it fetched for a level that has been inactive for a
+time, under §4.8's rules for release, and fetch it again when the level is
+active again. The level's entities remain, so a document sees nothing change
+but what is drawn.
 
 Non-`level` entity children of a `lod` — expanded instances included —
 render distance-independently, alongside whichever level is active. A `lod`
@@ -628,6 +808,11 @@ Normative shell behavior:
   falling back to the `href` host.
 - Linking requires no consent from the destination. The return path is the
   shell's history mechanism, not a reciprocal link.
+- A script is not the user. A script's request to open a world at another
+  origin than its document's MUST NOT move the user there by itself: the
+  shell either declines it or first obtains the user's deliberate action,
+  with the destination disclosed as above. (How a script asks is the script
+  API's business, §12.)
 
 ### 6.2 `include` — transclusion
 
@@ -879,6 +1064,22 @@ changes transport, never the room. An entity opts in via its `synchronizer` chil
 in the group is usable, the entity stays static (warn). Documents with no
 declaration are fully static — a conforming world requires no server.
 
+What a synchronized entity shares is its placement: its position, rotation
+and scale, which its children follow as they follow them in any frame. Every
+participant moves the same entity:
+
+- **One mover at a time.** While one participant is moving it, any other
+  participant's moves of it are refused, including those its own document's
+  scripts make, and that participant shows only the mover's placement.
+- **Late joiners.** A participant who joins later sees the entity where it
+  is then, not where the document put it.
+- **Naming.** Participants know it by the same name: its `id`, else a
+  `tag` no other entity in the document carries. An entity with neither is
+  not synchronized (warn).
+
+The entity's other state is not synchronized by this declaration. How
+placements travel is the named protocol's to say.
+
 ---
 
 ## 8. Behavior: the action bus and two tiers
@@ -962,23 +1163,59 @@ and MUST bound each script load with a timeout (shell-chosen); a
 timed-out script counts as failed. A shell MUST NOT fire an entity's
 `on-load` action until every declared script has loaded, failed, or timed
 out; other actions fired before handlers register are legal no-ops
-(§8.1). Sandbox semantics, the capability model
-runtime, and the full script API are specified separately; core requires only
-that scripts execute isolated per-document and receive no capability not
-granted under §9.
+(§8.1). How a script runs, and the commands it has, sorted into the core
+and the capability groups of §9, are specified in `script-interface.md`;
+core requires only that scripts execute isolated per-document and receive no
+capability not granted under §9.
 
 ---
 
 ## 9. Capabilities
 
 ```xml
-<capability>microphone</capability>
+<capability>physics</capability>
 <capability>persistent-storage</capability>
 ```
 
+A capability is a named part of what a shell can do for a document's
+scripts. A document declares the capabilities its scripts use, one
+`capability` element each, in its metadata. There are two kinds: **groups**,
+which a document lists and nobody is asked about, and **requested**
+capabilities, which the user is asked for. Most of the script interface is
+neither: its core needs no declaration at all (`script-interface.md`), so a
+document that only finds, moves, shows and hides its own things declares
+nothing.
+
+### 9.1 Groups
+
+The commands outside the core are sorted into groups, each named as a
+capability: `physics` (giving an entity a body, and its physical
+properties), `sound` (playing, stopping and setting the volume of sounds),
+`view-control` (taking over the user's view) and `shell-tools` (the
+document's own tools in the shell's interface, and chat). Which command is in
+which group is given in `script-interface.md`.
+
+A document lists each group its scripts use. Listing a group asks the user
+nothing and grants nothing the user could refuse: it says what the document
+uses, so a shell can tell, as the document loads, what it cannot give it.
+
+- A shell that lacks a group a document lists MUST load the document, MUST
+  report `veml:9:unsupported-capability` (detail: the group) once for it, and
+  answers each of that group's commands as `script-interface.md` says a
+  missing group's commands answer. The world is otherwise unchanged.
+- A script that calls a command in a group its document does not list: in this
+  version the shell SHOULD perform the call and SHOULD report that the group
+  is unlisted, once per group per document. A later version may make the
+  listing binding, so a document SHOULD list every group it uses.
+- A shell MAY fetch what a listed group needs before the first command needs
+  it, and MUST NOT do so before arrival (§3.4).
+
+### 9.2 Requested capabilities
+
 A document declares what it requests; the shell mediates user consent; the
 default is **nothing** — an undeclared capability is unavailable to scripts.
-Consent is origin-attributed: the prompt MUST identify the requesting
+(A capability here is a requested one; a group is §9.1's.) Consent is
+origin-attributed: the prompt MUST identify the requesting
 document's origin, and a composed document's request (§6.2) MUST be
 distinguishable from the root world's — the consent analogue of §6.1's
 "the destination is truth."
@@ -988,6 +1225,65 @@ an RFC 6454 ASCII origin — `scheme://host[:port]`, no path, no trailing
 slash, no wildcards; any other form is an unrecognized capability name),
 `position-reporting`. Unrecognized capability names follow tolerance
 (warn, treat as denied). Included documents request independently (§6.2).
+A document never gains a capability from its parent, whether a group its
+parent lists or one its parent was granted: each document's scripts are
+judged by that document's own declarations.
+
+What a script stores under `persistent-storage` belongs to the folder of the
+document that stored it: the origin of the document's retrieval URL (§1.4)
+and its path up to and including the last `/`. A shell MUST NOT let a
+document in another folder read or change it, whether that folder is at
+another origin or at the same one, above it or below it. The user's answers
+are kept the same way: an answer given to one document's request MUST NOT be
+applied to a document in another folder. The origin alone is too wide a
+unit, because a host that serves many authors' worlds serves them from one
+origin and gives each a folder.
+
+Two paths name one folder when they are equal once percent-encoded
+unreserved characters (RFC 3986 §2.3) are decoded. A path that
+percent-encodes `/` or `\` may be read by its host as another folder than
+the one written, so a document at such an address has no folder: a shell
+MUST NOT store anything for it and MUST treat its capability requests as
+denied.
+
+This changes behavior for worlds written against a shell that kept one store
+for every world it opened, or one for each origin. There, a world could read
+what another had left, so a visitor's saved state in one author's world was
+another author's to take. A world that relied on reading what a document in
+another folder stored no longer can, and that is the point. A world made of
+documents in several folders does not share stored data between them. (The
+storage API itself is deferred, §12.)
+
+### 9.3 What the system supports
+
+The same word names what a shell can do. A script asks with
+`world.supports(name)`, which answers true when the shell has the named
+capability (a group, or a requested capability it can grant) or implements
+the named profile (§10), and false for anything else, an unrecognized name
+included. One question answers for both because they are two halves of one
+question, what this shell can do here, and a document that asked them
+separately would ask the same thing twice. They stay two things: a profile is
+vocabulary a document's markup uses, and a capability is commands its scripts
+use. A feature a document declares in markup, by a profile or by core
+vocabulary, needs no capability: a profile (`fog`, `vehicles`) is answered
+by `world.supports`, and core vocabulary (an entity's `solid`, §4.1; a
+synchronized entity, §7) is what every shell at the document's conformance
+level has.
+
+A shell also tells a script four facts about the system, as `world.system`:
+
+- `presentation`: `flat` (a screen) or `headset`.
+- `touch`: whether touch is the user's main input.
+- `quality`: the user's chosen quality level, one of §4.4's levels.
+- `soundReady`: whether sound may play yet, that is, whether the user's
+  first activation has happened (§4.4, Sound).
+
+A shell MUST NOT tell a script more about the device than these: no device or
+graphics names, no memory or performance figures. A world adapts to what the
+user chose and what the shell can do, not to the machine; finer detail would
+identify the user's machine across worlds and adds nothing a world needs.
+A shell that cannot know one of the facts answers its least capable value
+(`flat`, no touch, `low`, sound not ready).
 
 ---
 
@@ -1001,14 +1297,18 @@ SPECIFIED, see `profiles/lighting.md`), `sky` (rich procedural sky,
 successor of 3.0's lite-procedural-sky — SPECIFIED, see `profiles/sky.md`;
 the first profile to carry its own vocabulary, in its own namespace),
 `environment` (an image as the scene's reflections and ambient light without
-being drawn as the sky — SPECIFIED, see `profiles/environment.md`), `fog`,
+being drawn as the sky — SPECIFIED, see `profiles/environment.md`), `fog`
+(air that can be seen, for the whole world and in volumes an entity carries —
+SPECIFIED, see `profiles/fog.md`),
 `terrain` (streamed ground as an OGC 3D Tiles tileset in a flat world's frame,
 the mechanism `planet` uses for a sphere — SPECIFIED, see
 `profiles/terrain.md`), `water` (bodies of water a visitor swims in, carved
 by blockers — SPECIFIED, see `profiles/water.md`), `voxel` (unspecified: a
 planet's blocks are a `planet` surface scheme's business, and no flat-world
-author has asked), `vehicles` (unspecified: it waits on the physics engine
-decision and on OMI's vehicle work, which it will track rather than lead),
+author has asked), `vehicles` (a car a visitor gets into and drives on the
+walkable ground, one driver at a time; it tracks OMI's vehicle work rather than
+leading it — SPECIFIED for cars, see `profiles/vehicles.md`; aircraft remain
+unspecified),
 `planet` (a world that is a planet: a sphere seen from the ground to orbit in
 one zoom, its terrain an OGC 3D Tiles tileset, sites on its surface and bodies
 in orbit — SPECIFIED, see `profiles/planet.md`; surface schemes such as
@@ -1017,6 +1317,21 @@ in orbit — SPECIFIED, see `profiles/planet.md`; surface schemes such as
 shell's visitor-facing features: avatar, name labels, chat, touch controls,
 menu, VR controls — SPECIFIED, see `profiles/client-hints.md`). Profile specs live beside
 this one; a shell lacking a declared profile warns and degrades per §2.
+
+**Which presentations a profile applies to is the shell's call, never the
+document's.** Presentation policy belongs to the shell, and a document that
+named presentations would be guessing at shells it has never seen. A profile
+page MAY carry one line, **Applies to**, naming the presentations its
+vocabulary is meant for (flat, VR, AR, headless); a page without the line
+applies to all. The line describes the vocabulary; it does not instruct a
+shell. A shell that implements a declared profile and does not apply it in
+its current presentation reports `veml:10:profile-not-applicable` (detail:
+the profile and the presentation), distinct from `veml:10:unsupported-profile`
+for a profile it lacks, so whoever is debugging can tell the two apart. The
+profile's elements are then read and not rendered, per its Degradation
+section, and the world is otherwise unchanged. Nothing new reaches the
+document at runtime: a world that must degrade deliberately reads the
+presentation (`world.system`, §9.3), not what became of a profile.
 
 Conformance levels bind to the Conformance Suite: **Level 0 (Minimal)** —
 parse + the §3.4 load order, tolerance, entities/assets/primitives,
@@ -1038,8 +1353,8 @@ scene graph and the §2 diagnostics channel), **network** (asserted on the
 request log of a suite-controlled server: the scheme allowlist, budgets,
 deduplication, laziness, DTD non-fetching), and **human-audited** (shell
 UI obligations no black-box test can verify: §6.1 destination disclosure,
-§9 consent attribution, §5.1 chrome exit — checked by review, not by the
-suite).
+§9 consent attribution, §5.1 chrome exit, §3.1 where the user is — checked
+by review, not by the suite).
 
 ---
 
@@ -1061,7 +1376,8 @@ that future tool and informative for shells and documents.
 `mesh-resource` files and its `mesh-name` selector have no `asset`
 equivalent, so multi-resource meshes are bundled by the converter or
 flagged. Canvas UI family → authors migrate to `html` (converter emits a
-stub page). `audio`/`light`/`character` → glTF-side equivalents flagged
+stub page). `audio` → an audio emitter in the glTF of the asset that
+makes the sound (§4.4). `light`/`character` → glTF-side equivalents flagged
 for manual review. `terrain`/`water`/`sky`/`vehicles`/`voxel` and the
 `effects` fog block → the corresponding profiles (`terrain` `water` `sky`
 `vehicles` `voxel` `fog`, §10). `controlflags` → the `client-hints`
@@ -1150,7 +1466,9 @@ ignores.
 
 ## 12. Deferred (named gaps, deliberately out of core)
 
-Full script/session API spec · sandbox implementation requirements · ACL and
+The rest of the script interface (each command's behaviour, value types and
+errors; `script-interface.md` names the commands and sorts them, §9) ·
+sandbox implementation requirements · ACL and
 multi-author permission format (Level-2-adjacent; tracked in an external
 strategy document outside this spec set) ·
 the HTML primary-form parsing rules, the sugar
@@ -1160,8 +1478,9 @@ profile specifications themselves (graduated: `lighting`,
 `environment`, `profiles/environment.md`, 2026-09-25;
 `client-hints`, `profiles/client-hints.md`, 2026-09-27;
 `planet`, `profiles/planet.md`, 2026-10-09; `terrain`, `profiles/terrain.md`,
-and `water`, `profiles/water.md`, 2026-10-09; `fog`, `voxel` and `vehicles`
-remain deferred) · media-type registration (`.veml` and
+and `water`, `profiles/water.md`, 2026-10-09; `fog`, `profiles/fog.md`,
+2026-12-02; `vehicles`, `profiles/vehicles.md`, 2026-12-03, cars only; `voxel` remains
+deferred) · media-type registration (`.veml` and
 `.vemlp`) · typed prototype parameters (beyond string substitution) ·
 slot-style content projection into templates · nested prototype composition
 (`instance` or `include` within templates) · script access to `veml.*`
@@ -1381,4 +1700,61 @@ scheme, named by URL, adds what a particular surface is made of, the first
 `cube-sphere/1`. §4.2 states the coordinate convention shells use
 (left-handed, +y up, metres), §4.4 how a glTF asset enters it (mirrored on
 x), and §11 notes that VEML 2.3's documentation said otherwise; `sky`'s
-sun azimuth is stated as seen from above (90 is −X); §10 registry updated.*
+sun azimuth is stated as seen from above (90 is −X); §10 registry updated.
+2026-11-17 §10: which presentations a profile applies to is the shell's
+call; a profile page may say what its vocabulary is for in an **Applies to**
+line (`sky`: flat and VR; `lighting`: all), and a shell that does not apply a
+profile it implements reports `veml:10:profile-not-applicable`.
+2026-11-22 isolation rules, from running hostile worlds against a shell:
+requests made for a document carry no credentials for the embedding origin,
+with one exception for that origin's own content (§1.4); what a document
+says about itself is never shown as where the user is (§3.1, and §10's
+human-audited list); a shell stays usable under a flood of messages from an
+embedded page, and the bound is not the document's to set (§4.6); a
+script's request does not by itself move the user to another origin's world
+(§6.1); stored data belongs to the origin that stored it, which changes
+behavior for worlds written against one shared store (§9). Conformance
+`hostile-017` to `hostile-029` exercise them.
+2026-11-24 §4.4: an `asset` may name alternatives by quality level
+(`source`, with `quality` one of `low`, `medium`, `high`, `ultra`); a shell
+at a level loads the lowest alternative not below it, else the asset's own
+`src`, which is what a shell that does not choose loads. Conformance
+`parse-005` and `parse-006`.
+2026-11-26 §9: stored data, and the user's answers to capability requests,
+belong to the document's folder and no longer to its whole origin, since a
+host of many authors' worlds serves them from one origin; two spellings of
+one folder are one folder, and a path that hides a `/` or `\` in an escape
+has none. Found by a security review of a shell that runs every world at
+one address. Conformance `hostile-030` to `hostile-032`.
+2026-12-02 §4.1: an entity may say it is not solid (`solid="false"`): it is
+drawn, but nothing collides with it, nothing stands on it, and a press
+passes through it unless it is link-bearing or the world responds to its
+activation; descendants take the nearest stated value, and a value other
+than `true` or `false` is resolved as solid. The `terrain` and `planet`
+profiles say their material-name rule alone decides within a tileset, which
+`solid` does not reach. Conformance `parse-007` to `parse-009`.
+2026-12-02 §4.1, §10: an entity may carry profile elements, through the same
+extension point `environment` has, so that they go where the entity goes. The
+`fog` profile is specified (`profiles/fog.md`): the world's fog and haze in
+the planet's words, and volumes of thicker air an entity carries, never
+solid. Conformance `parse-010`.
+2026-12-03 §4.8, §4.10: what a shell fetched behind declared bounds, or for
+a lod level, it may release once the user has stayed far or the level
+inactive for a time, and fetch again on return. The entity, its transform
+and children, and what scripts set on it remain; `on-load` does not fire
+again. Nothing under the user is released, the edge must not thrash, and no
+document may depend on content staying loaded.
+2026-12-03 §7: what a synchronized entity shares is its placement; one
+participant moves it at a time and the others' moves are refused; a later
+participant sees it where it is; it is named by its `id`, else a tag no
+other entity has.
+2026-12-03 §10: the `vehicles` profile is specified for cars
+(`profiles/vehicles.md`): an entity carrying `vehicle:car` is got into by a
+press, driven on the walkable ground and stopped by solids, and always got out
+of, never into anything solid; one driver, and a synchronized car's driver is
+the participant moving it. Aircraft remain unspecified.
+2026-12-03 §4.4: an asset's sounds are its own (`KHR_audio_emitter`): placed
+ones follow their node, scene-wide ones are heard everywhere, nothing plays
+before the user's first activation, and the user's mute and volume cover
+every sound and no document can change them. §11 maps 3.x `audio` to an
+emitter in the asset's glTF.*
