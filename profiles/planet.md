@@ -183,7 +183,8 @@ finest detail its host provides.
 - **What is solid.** A glTF material is identified by its `name`. `ground` is
   solid, and a visitor stands on it. `water` is not solid; the sea's surface
   is `water`. Any other name is drawn and is not solid, unless a surface
-  scheme says otherwise.
+  scheme says otherwise. Within a tileset this rule alone decides: core
+  §4.1's `solid` is an entity's, and a tileset is not an entity.
 - **Standing.** A visitor stands on the most refined terrain a shell has
   loaded under them. Where a tile is answered 404, its parent stays drawn
   over that area.

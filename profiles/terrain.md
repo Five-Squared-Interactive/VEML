@@ -7,8 +7,8 @@ that line.
 A world's ground, when it is too large to be one glTF asset. A hillside, a
 valley, a landscape exported from an authoring tool: a visitor stands on it,
 walks it, and sees as much of it as the distance warrants. Core already
-covers ground that fits in one file: an `asset` is walkable, and that is how
-most worlds are built. This profile is for the ground that does not fit, and
+covers ground that fits in one file: an `asset` is walkable unless it says
+`solid="false"` (core §4.1), and that is how most worlds are built. This profile is for the ground that does not fit, and
 it borrows the mechanism the `planet` profile uses for a whole planet's
 surface, an **OGC 3D Tiles 1.1 tileset**, placed in a flat world's frame. The
 two profiles describe the same kind of file in the same way, so a host that
@@ -89,6 +89,8 @@ written against one serves the other:
   solid, and a visitor stands on it. `water` is not solid; where the `water`
   profile is also declared, it is that profile's surface. Any other name is
   drawn and is not solid: a canopy, a fence, a distant mountain backdrop.
+  Within a tileset this rule alone decides: core §4.1's `solid` is an
+  entity's, and a tileset is not an entity.
 - **Standing.** A visitor stands on the most refined terrain a shell has
   loaded under them. Where a tile is answered 404, its parent stays drawn over
   that area. Until any terrain has loaded under an entry point, §5's

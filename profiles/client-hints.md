@@ -55,6 +55,7 @@ accepts a document that uses it without knowing this profile (see
       <hints:controls touch-buttons="jump chat" menu="show"/>
       <hints:vr turn="smooth" stick-motion="true" left-pointer="teleport" right-pointer="ui"/>
       <hints:planet zoom="on" air="9000" clouds="0.4 0.2" cloud-altitude="1500 6000" wind="6 20" cloud-color="#f4f6ffff"/>
+      <hints:view exposure="1.4" bloom="0.6" grade="looks/warm.cube"/>
       <hints:placements src="placements.json" edit-bar="auto"/>
     </hints:hints>
   </environment>
@@ -178,6 +179,7 @@ drawn with.
 | attribute | type | default | meaning |
 |---|---|---|---|
 | `zoom` | `on` \| `off` | `off` | the shell's zoom control (a mouse wheel, for instance) lifts the camera from the visitor's eyes to a view of the whole planet and back |
+| `loading` | `auto` \| `none` | `auto` | whether the shell tells the visitor, while the planet's ground is still on its way, that it is coming; `auto` leaves it to the shell, `none` asks it to say nothing |
 | `edit` | `auto` \| `none` \| `dig` \| `place` \| `both` | `auto` | what the shell offers on a planet whose description offers editing (planet profile, **The planet description**); `auto` offers digging and placing to a visitor who holds a session for the planet's issuer, and nothing to one who does not; `none` outlines nothing and sends nothing |
 | `reach` | `auto` \| number `0`–`64`, metres | `auto` | how far the visitor points, for editing; `auto` is the planet's own `edit.reach`, and a larger value than the planet's is taken as the planet's |
 | `blocks` | `auto` \| block names, space-separated | `auto` | the blocks offered for placing; `auto` is the planet's own list (`edit.blocks`); a name the planet does not offer is dropped, and where the shell draws no bar, the first of these is the block placed |
@@ -292,7 +294,7 @@ visitor makes is told to a world script as an action
 
 `air="auto"` leaves the height, and whether to draw air at all, to the
 shell. `air="none"` asks for no air: the shell draws the world's own
-`background` and `fog` (§5) as for any world. A number asks for air
+`background` and fog (`fog.md`) as for any world. A number asks for air
 reaching that many metres; `0` is the same as `none`. The air is lit by the
 world's sun, its first directional light (lighting profile), or the shell's
 default light where the world declares none.
@@ -380,9 +382,14 @@ it. Far cloud is lost in it as far ground is. The fog lies low, pooling in hollo
 and over water, thickest about sunrise and burnt off by midday, and comes in
 patches as far as `fog-patchiness` asks. So the ground seen from orbit wears
 the fog it wears seen from a hill, and the air around an eye in space holds
-none. With `air="none"` there is neither, and the world's own `fog` (§5)
-applies as for any world; while the air is drawn, it stands in for that
-`fog`. Under the planet's water, the water's look is the visitor's.
+none. With `air="none"` there is neither, and the world's own `fog:fog`
+(`fog.md`) applies as for any world; while the air is drawn, it stands in for
+that fog. Where `fog`, `fog-height`, `fog-floor`, `fog-color`,
+`fog-patchiness` or `haze` is left at `auto`, a shell reads `fog:fog`'s
+attribute of the same meaning (`amount`, `height`, `floor`, `color`,
+`patchiness`, `haze`) before falling back to its own choice, so a planet
+world writes its fog once. Volumes (`fog:volume`) apply on a planet as
+anywhere. Under the planet's water, the water's look is the visitor's.
 
 **Water.** The planet's water mirrors its sky at the angle it is seen at,
 more at a glance than looking straight down, and the sun as a glint, as
@@ -404,6 +411,82 @@ Its bed fades from sight as the water deepens past `water-clarity`.
 
 These apply only to a planet world; a shell ignores them, without a
 warning, in a world that does not declare the planet profile.
+
+Eight of them are also the world's to set for any view, as **`hints:view`**
+below: `exposure`, `adaptation-speed`, `exposure-min`, `exposure-max`,
+`bloom`, `sun-flare`, `sunbeams` and `grade`. A planet's own attribute decides where the
+world set it; where it is left at `auto`, a shell reads the world's
+`hints:view` attribute of the same name before falling back to its own
+choice. A world that sets no `hints:view` changes nothing about its planets.
+
+### `hints:view`
+
+The look of the view, for **any world**: how bright it is drawn, what glows,
+whether the sun flares, and the world's own colours. A room, a gallery or a
+deck in orbit asks for these here; nothing about them needs a planet.
+
+| attribute | type | default | meaning |
+|---|---|---|---|
+| `exposure` | `auto` \| `adapt` \| number `0.1`–`8` | `auto` | how bright the view is drawn; a number holds it fixed, `adapt` lets the eye adapt to the light as it changes, and `auto` leaves it to the shell |
+| `adaptation-speed` | `auto` \| number `0.1`–`10` | `auto` | how fast an adapting eye adapts, as a multiple of the shell's own |
+| `exposure-min` | `auto` \| number `0.1`–`8` | `auto` | the least an adapting eye darkens the view |
+| `exposure-max` | `auto` \| number `0.1`–`8` | `auto` | the most an adapting eye brightens it |
+| `bloom` | `auto` \| `none` \| number `0`–`1` | `auto` | how strongly the brightest things glow into what is around them |
+| `sun-flare` | `auto` \| `none` \| number `0`–`1` | `auto` | how strongly the world's sun flares in the visitor's eyes when it is in view and nothing stands in its way |
+| `sunbeams` | `auto` \| `none` \| number `0`–`1` | `auto` | how strongly the world's sun's beams show through gaps in what stands before it, where the visitor's device can draw them; stronger through thicker air (`fog.md`) |
+| `grade` | `auto` \| `none` \| URI, as `asset`'s `src` (§4.4): absolute or document-relative | `auto` | the world's own colour grade: a 3D look-up table in the `.cube` format through which the shell draws the finished view |
+| `detail-error` | `auto` \| number `0.25`–`16` | `auto` | how far, in pixels on screen, a model that can be drawn at more than one level of detail may be drawn from its full shape |
+
+**What `auto` means here.** In a world without a planet, `auto` asks for
+nothing: the view is drawn as it is, with no adapting eye, no bloom, no flare,
+no beams and no grade, so a world that says nothing looks as it did before this
+element existed. That is why the eye has a word of its own: a planet's `auto`
+already adapts, and an ordinary world asks for the same eye with `adapt`. The
+speed and the two limits shape an adapting eye; on their own they do not turn
+one on.
+
+**Exposure.** A fixed exposure of `1` is the view as drawn; above it the view
+is brighter, below it darker. White stays white and black stays black: the
+exposure moves what lies between.
+
+**Bloom.** The brightest things in view glow into what is around them, as
+strongly as asked. Where the world's sky is a high-dynamic-range image (core
+§3.2, `background panorama`), what is brighter than white glows as bright as
+it is: a sun fifty times white glows far more than a white wall. A shell that
+blooms SHOULD draw such a world in high dynamic range, so that difference is
+kept.
+
+**The sun's flare.** The world's sun is where its light comes from: a shell
+takes the direction and the colour from the world's directional light (the
+first, where there are several). A world with no such light has no sun to
+flare, and the attribute does nothing. The flare shows while the sun is in
+view, and not at all with anything of the world between the eye and it.
+
+**Grade.** As a planet's (**Grade and focus**, above): the finished view,
+after its exposure, drawn through the world's table; a table that cannot be
+fetched or read is ignored, with a warning, and the view is drawn ungraded.
+
+**Detail.** Some models can be drawn coarser where that does not show: a
+model whose full detail is fetched in parts (paged geometry, in the asset
+pipeline's specification) is drawn near the visitor in full and far off in
+less. `detail-error` is how
+much of that the world lets show: the most, in pixels on screen, that what is
+drawn may differ from the model's full shape. A smaller number draws and
+fetches more. `auto` leaves it to the shell, which chooses for the visitor's
+device. It applies to every such model in the world, and does nothing in a
+world that has none. Unlike the rest of this element, `auto` here does not
+ask for nothing: such a model is always drawn at some error, and this only
+says who chooses it.
+
+A shell may draw less of any of these, or none, where the visitor's device
+cannot afford it, without a warning: the world is whole without them. For
+`detail-error` that means a shell may draw coarser than asked where the
+device cannot hold or draw what the number would take.
+
+**Worlds with planets.** In a world that has planets, the look is drawn by
+the planet's presentation, which reads these attributes where its own are
+left at `auto` (**`hints:planet`**, above). A shell need not draw this
+element's look a second time beside it.
 
 ### `hints:placements`
 
@@ -477,7 +560,7 @@ does not know are ignored (Principle 7).
 | `edit.grants` | with `grants`, and required by it: the address on the write origin that tells a visitor, by their pass, what they may do |
 | `edit.issuer` | the **pass issuer** whose passes the store takes for writes, exactly as the planet profile's `edit.issuer` (planet profile, **Signing in to write**): any pass issuer, none special, and a shell's trust in one is the shell's own, never taken from a description |
 | `edit.signIn` | optional: `{ "clientId": "<the store's client id at its pass issuer>" }` and nothing else |
-| `changes` | optional: the room the store tells writes in: `type`, `address` and `session` as the planet profile's `changes` |
+| `changes` | optional: the room the store tells writes in: `type`, `address` and `session` as the planet profile's `changes`, and optionally `topic` (**The change notice**, below) |
 | `picture` | optional: where the **world's picture** (below) is kept and written, on the write origin. Absent, a shell offers no taking of it |
 
 A description that offers `edit` without both `policy` and `issuer`
@@ -756,6 +839,17 @@ so a shell that counted it among placement notices would drop it. A
 shell acts on every palette notice naming its description by reading the
 palette again.
 
+A description MAY give **`changes.topic`**: an opaque string the store
+chose, with at least 128 bits of randomness and nothing else in it. Its
+notices, at both paths, then carry **`"topic": "<it>"`** in place of
+`description`, and a shell acts only on notices carrying the topic it
+read. A world whose description is served only to some visitors SHOULD
+give one: a room many worlds share then tells someone listening only that
+some world was written and when, never which world, or that it exists.
+*Compatibility:* a shell written before `topic` matches notices by
+`description`, finds none naming its own, and reads the store once, as
+the world loads, as it would for a store without `changes`.
+
 A shell that writes fires the action **`placements.edit`** on the
 world's action bus (VEML core §8.1), whatever the answer, as a planet's
 `planet.edit` is fired (`planet-cube-sphere.md`, **Editing**):
@@ -799,7 +893,7 @@ nobody else sees them.
 
 `name` is the element and attribute joined by a dot, without the prefix:
 `people.labels`, `chat.enabled`, `controls.touch-buttons`, `vr.turn`,
-`planet.zoom`, `placements.edit`, and so on for every attribute above (`placements.src` excepted, as **`hints:placements`** says). A `Set` takes effect for
+`planet.zoom`, `view.bloom`, `placements.edit`, and so on for every attribute above (`placements.src` excepted, as **`hints:placements`** says). A `Set` takes effect for
 this visitor at once (people already drawn are redrawn), and lasts until the
 world is left. `planet.air` is the exception: it is read once, as the world
 loads, so a `Set` of it is reported by `Get` but does not change the air

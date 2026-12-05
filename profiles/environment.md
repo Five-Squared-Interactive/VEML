@@ -129,7 +129,10 @@ Outside this profile, and named so the line is visible:
 - **Rotating or blurring the image** (Blender's `studiolight_rotate_z`,
   `studiolight_blur`). A shell cannot guarantee either identically, and no
   content yet needs them.
-- **HDR delivery formats** (EXR, HDR). The profile names PNG and JPEG; turning
-  a 32-bit source into one is an exporter's job.
+- **HDR delivery formats** (EXR, HDR) for the environment map. This profile's
+  image is PNG or JPEG; turning a 32-bit source into one is an exporter's job.
+  The sky a visitor sees may be a high-dynamic-range image: that is core's
+  `background panorama` (§3.2), not this element.
 - **Reflection probes and local cubemaps.** One environment per world.
-- **Exposure and tone mapping** — a separate question, not an environment one.
+- **Exposure and tone mapping** — a separate question, not an environment
+  one. A world sets its exposure in the `client-hints` profile (`hints:view`).

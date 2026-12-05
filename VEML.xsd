@@ -127,6 +127,17 @@
 		<restriction base="NMTOKENS"/>
 	</simpleType>
 
+	<simpleType name="lowercaseBoolean">
+		<annotation><documentation>
+			A boolean as §1.6 spells it: lowercase true or false only (the
+			XML Schema boolean also admits 1 and 0, which VEML does not).
+		</documentation></annotation>
+		<restriction base="string">
+			<enumeration value="true"/>
+			<enumeration value="false"/>
+		</restriction>
+	</simpleType>
+
 	<simpleType name="nonNegativeDouble">
 		<annotation><documentation>
 			A double ≥ 0 (§5.2 locomotion magnitudes). Out-of-range values in
@@ -195,7 +206,9 @@
 			set. id is a UUID the shell generates when absent; on-load fires
 			when the entity's EAGER content (including eager instance
 			expansion) finishes loading — deferred content does not gate it,
-			and it never fires before the script gate (§4.1, §8.3).
+			and it never fires before the script gate (§4.1, §8.3). solid
+			defaults to true and, when absent, is taken from the nearest
+			ancestor entity that states it (§4.1).
 		</documentation></annotation>
 		<sequence>
 			<element name="transform" type="vem:transform" minOccurs="0"/>
@@ -213,11 +226,16 @@
 				<element name="html" type="vem:html"/>
 				<element name="lod" type="vem:lod"/>
 				<element name="instance" type="vem:instance"/>
+				<!-- Profile vocabulary an entity carries (§4.1, §10), so it goes
+				     where the entity goes; in the profile's own namespace, as in
+				     environment. ##other: never the core namespace. -->
+				<any namespace="##other" processContents="lax"/>
 			</choice>
 		</sequence>
 		<attribute name="tag" type="string" use="optional"/>
 		<attribute name="id" type="string" use="optional"/>
 		<attribute name="on-load" type="vem:actionName" use="optional"/>
+		<attribute name="solid" type="vem:lowercaseBoolean" use="optional"/>
 	</complexType>
 
 	<complexType name="container">
@@ -232,15 +250,45 @@
 			External renderable content — the only way external geometry
 			enters a world (§4.4). type resolution: explicit, then Content-Type, then
 			extension. Failure (fetch, integrity, unknown type) renders a
-			bounding placeholder.
+			bounding placeholder. source children, after the entity's own,
+			name alternatives by quality level.
 		</documentation></annotation>
 		<complexContent>
 			<extension base="vem:entity">
+				<sequence>
+					<element name="source" type="vem:assetSource" minOccurs="0" maxOccurs="unbounded"/>
+				</sequence>
 				<attribute name="src" type="anyURI" use="required"/>
 				<attribute name="type" type="string" use="optional"/>
 				<attribute name="integrity" type="string" use="optional"/>
 			</extension>
 		</complexContent>
+	</complexType>
+
+	<simpleType name="qualityLevel">
+		<annotation><documentation>
+			The quality levels, ascending (§4.4).
+		</documentation></annotation>
+		<restriction base="string">
+			<enumeration value="low"/>
+			<enumeration value="medium"/>
+			<enumeration value="high"/>
+			<enumeration value="ultra"/>
+		</restriction>
+	</simpleType>
+
+	<complexType name="assetSource">
+		<annotation><documentation>
+			Another file for the same content as its asset, for a device up to
+			the named quality level (§4.4). A shell at a level loads the source
+			with the lowest quality not below that level, or the asset's own
+			src when there is none. Not an entity. type and integrity are as
+			asset's, for this file.
+		</documentation></annotation>
+		<attribute name="quality" type="vem:qualityLevel" use="required"/>
+		<attribute name="src" type="anyURI" use="required"/>
+		<attribute name="type" type="string" use="optional"/>
+		<attribute name="integrity" type="string" use="optional"/>
 	</complexType>
 
 	<complexType name="primitive">
@@ -488,6 +536,7 @@
 		</sequence>
 		<attribute name="tag" type="string" use="optional"/>
 		<attribute name="on-load" type="vem:actionName" use="optional"/>
+		<attribute name="solid" type="vem:lowercaseBoolean" use="optional"/>
 	</complexType>
 
 	<complexType name="templateContainer">
@@ -499,6 +548,9 @@
 	<complexType name="templateAsset">
 		<complexContent>
 			<extension base="vem:templateEntity">
+				<sequence>
+					<element name="source" type="vem:assetSource" minOccurs="0" maxOccurs="unbounded"/>
+				</sequence>
 				<attribute name="src" type="anyURI" use="required"/>
 				<attribute name="type" type="string" use="optional"/>
 				<attribute name="integrity" type="string" use="optional"/>

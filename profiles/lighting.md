@@ -9,6 +9,8 @@ authoring tools (Blender's glTF exporter among them) emit them without
 extra work, and the document/asset layering stays clean (§0.6: no
 re-minted vocabulary).
 
+**Applies to:** all presentations (draft §10).
+
 ## Declaration
 
 ```xml
